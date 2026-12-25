@@ -1,5 +1,4 @@
 import { Link, NavLink } from 'react-router-dom';
-import logo from '../../assets/logo.svg';
 
 const links = [
   { to: '/practice', label: 'Практика' },
@@ -13,7 +12,6 @@ export default function Navbar() {
     <header className="site-header">
       <div className="nav-shell">
         <Link to="/" className="brand" aria-label="MathAdd — головна">
-          <img className="brand-icon" src={logo} alt="" />
           <span><span className="brand-math">Math</span><span className="brand-add">Add</span></span>
         </Link>
 
