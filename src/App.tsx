@@ -1,52 +1,30 @@
-import { lazy, Suspense } from 'react';
-import { Route, Routes, useNavigate } from 'react-router-dom';
-import Button from './components/Button';
-import Home from './components/Home';
-import Glossary from './components/Glossary';
-import Navbar from './components/Navbar';
-import MobileNav from './components/MobileNav';
-import Practice from './components/Practice';
-import Theory from './components/Theory';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useAuth } from './lib/useAuth';
+import Landing from './pages/Landing';
+import Login from './pages/Login';
+import Scan from './pages/Scan';
+import Setup from './pages/Setup';
+import Play from './pages/Play';
+import Account from './pages/Account';
+import NotFound from './pages/NotFound';
 
-const Profile = lazy(() => import('./components/Profile'));
-
-function NotFound() {
-  const navigate = useNavigate();
-
-  return (
-    <section className="not-found">
-      <span className="not-found-code">404</span>
-      <h1>Схоже, ця сторінка загубилася</h1>
-      <p>Такої сторінки немає. Повернімося до математики?</p>
-      <Button onClick={() => navigate('/')}>На головну</Button>
-    </section>
-  );
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <p className="p-6" role="status">Завантаження…</p>;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return <>{children}</>;
 }
 
 export default function App() {
-  return (
-    <div className="app-shell">
-      <Navbar />
-      <main className="main-content pb-20 md:pb-0">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/practice" element={<Practice />} />
-          <Route path="/theory" element={<Theory />} />
-          <Route path="/theory/:topicId" element={<Theory />} />
-          <Route path="/glossary" element={<Glossary />} />
-          <Route
-            path="/profile"
-            element={(
-              <Suspense fallback={<div className="mx-auto w-full max-w-6xl px-5 py-16 text-center text-slate-500">Завантаження профілю…</div>}>
-                <Profile />
-              </Suspense>
-            )}
-          />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
-      <MobileNav />
-      <footer className="site-footer"><span>© 2026 MathAdd</span><span>Математика для 5–11 класів</span></footer>
-    </div>
-  );
+  return <Routes>
+    <Route path="/" element={<Landing />} />
+    <Route path="/login" element={<Login />} />
+    <Route path="/app" element={<ProtectedRoute><Scan /></ProtectedRoute>} />
+    <Route path="/app/scan" element={<ProtectedRoute><Scan /></ProtectedRoute>} />
+    <Route path="/app/setup" element={<ProtectedRoute><Setup /></ProtectedRoute>} />
+    <Route path="/app/play" element={<ProtectedRoute><Play /></ProtectedRoute>} />
+    <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
+    <Route path="*" element={<NotFound />} />
+  </Routes>;
 }
