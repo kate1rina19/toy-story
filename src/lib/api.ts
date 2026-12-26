@@ -1,3 +1,5 @@
+import { RecognitionSchema } from './toy';
+
 export type ScenarioRequest = { toy: string; mode: string; theme: string; age: number };
 
 async function post(path: string, body: unknown): Promise<unknown> {
@@ -13,6 +15,9 @@ async function post(path: string, body: unknown): Promise<unknown> {
   return result;
 }
 
-export const recognize = (imageDataUrl: string) => post('/api/recognize', { imageDataUrl });
+export async function recognize(image: string) {
+  return RecognitionSchema.parse(await post('/api/recognize', { image }));
+}
+
 export const generateScenario = (payload: ScenarioRequest) => post('/api/generate', payload);
 export const tts = (text: string) => post('/api/tts', { text });
