@@ -1,17 +1,34 @@
 import { RecognitionSchema } from './toy';
+import { ScenarioSchema } from './schema';
+import type { ScenarioRequest } from './schema';
+import { validateScenario } from './validator';
 
-export type ScenarioRequest = { toy: string; mode: string; theme: string; age: number };
-
-async function post(path: string, body: unknown): Promise<unknown> {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+async function post(path: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Не вдалося з’єднатися із сервісом. Спробуй ще раз.');
+  }
+  if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Сервіс тимчасово недоступний.');
   }
-  const result: unknown = await response.json();
+  let result: unknown;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('Сервіс тимчасово недоступний.');
+  }
+  if (!response.ok) {
+    const message = typeof result === 'object' && result !== null && 'message' in result && typeof result.message === 'string'
+      ? result.message : 'Сервіс тимчасово недоступний.';
+    throw new Error(message);
+  }
   return result;
 }
 
@@ -19,5 +36,10 @@ export async function recognize(image: string) {
   return RecognitionSchema.parse(await post('/api/recognize', { image }));
 }
 
-export const generateScenario = (payload: ScenarioRequest) => post('/api/generate', payload);
+export async function generateScenario(payload: ScenarioRequest, signal?: AbortSignal) {
+  const result = await post('/api/generate', payload, signal);
+  if (!validateScenario(result).ok) throw new Error('Казка не пройшла перевірку. Спробуй ще раз.');
+  return ScenarioSchema.parse(result);
+}
+
 export const tts = (text: string) => post('/api/tts', { text });

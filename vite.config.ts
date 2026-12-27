@@ -3,37 +3,41 @@ import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { recognizeRequest } from './api/recognize';
+import { generateRequest } from './api/generate';
 
-function localRecognition(apiKey: string | undefined): Plugin {
+function localApi(apiKey: string | undefined): Plugin {
   return {
-    name: 'local-recognition',
+    name: 'local-api',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        if (req.url?.split('?')[0] !== '/api/recognize') return next();
+        const path = req.url?.split('?')[0];
+        const handler = path === '/api/recognize' ? recognizeRequest : path === '/api/generate' ? generateRequest : null;
+        if (!handler || !path) return next();
         try {
           const chunks: Buffer[] = [];
           let size = 0;
+          const limit = path === '/api/generate' ? 32 * 1024 : 10 * 1024 * 1024 + 1024;
           for await (const chunk of req) {
             const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
             size += buffer.length;
-            if (size > 10 * 1024 * 1024 + 1024) {
+            if (size > limit) {
               res.writeHead(413, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'image_too_large' }));
+              res.end(JSON.stringify({ error: 'request_too_large' }));
               return;
             }
             chunks.push(buffer);
           }
           const method = req.method ?? 'GET';
-          const request = new Request('http://localhost/api/recognize', {
+          const request = new Request('http://localhost' + path, {
             method,
             ...(method !== 'GET' && method !== 'HEAD' ? { body: Buffer.concat(chunks).toString('utf8') } : {}),
           });
-          const response = await recognizeRequest(request, apiKey);
+          const response = await handler(request, apiKey);
           res.writeHead(response.status, Object.fromEntries(response.headers));
           res.end(await response.text());
         } catch {
           res.writeHead(500, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'recognition_failed' }));
+          res.end(JSON.stringify({ error: 'internal_error' }));
         }
       });
     },
@@ -45,6 +49,6 @@ export default defineConfig(({ mode, command }) => {
   return {
     base: command === 'serve' || process.env.VERCEL ? '/' : mode === 'native' ? './' : '/toy-story/',
     optimizeDeps: { entries: ['index.html'] },
-    plugins: [react(), tailwindcss(), localRecognition(process.env.OPENAI_API_KEY || env.OPENAI_API_KEY)],
+    plugins: [react(), tailwindcss(), localApi(process.env.OPENAI_API_KEY || env.OPENAI_API_KEY)],
   };
 });
