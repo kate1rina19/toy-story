@@ -3,6 +3,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import { generateScenario } from '../lib/api';
+import { createDemoScenario, demoMode } from '../lib/demo';
+import { storeScenario } from '../lib/playSession';
 import { ages, modes, themes } from '../lib/schema';
 import type { ScenarioAge, ScenarioMode, ScenarioTheme } from '../lib/schema';
 import { ToySchema } from '../lib/toy';
@@ -43,13 +45,23 @@ export default function Setup() {
     try {
       const scenario = await generateScenario({ toy, mode, theme, age }, abort.signal);
       if (abort.signal.aborted) return;
-      sessionStorage.setItem('scenario', JSON.stringify(scenario));
+      storeScenario(scenario, { mode, theme, age });
       navigate('/app/play');
     } catch (cause: unknown) {
       if (abort.signal.aborted) return;
       setError(cause instanceof Error ? cause.message : 'Не вдалося придумати казку. Спробуй ще раз.');
     } finally {
       if (!abort.signal.aborted) setLoading(false);
+    }
+  }
+
+  function openDemo() {
+    if (!toy) return;
+    try {
+      storeScenario(createDemoScenario(toy, mode), { mode, theme, age }, true);
+      navigate('/app/play');
+    } catch {
+      setError('Не вдалося зберегти тестову казку.');
     }
   }
 
@@ -103,6 +115,7 @@ export default function Setup() {
       {error && <p role="alert" className="font-bold text-coral-dark">{error}</p>}
       {loading && <p role="status" className="text-center font-bold">Придумуємо казку...</p>}
       <Button type="button" className="w-full" disabled={loading} onClick={() => void createStory()}>✨ Придумати!</Button>
+      {demoMode && <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={openDemo}>Відкрити тестову казку</Button>}
     </main>
   );
 }

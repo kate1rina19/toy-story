@@ -389,3 +389,16 @@ html { scroll-behavior: smooth; }
   html { scroll-behavior: auto; }
   .landing .btn, .landing .card, .landing .faq__item { transition: none; }
 }
+
+@keyframes player-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.player-step {
+  animation: player-enter 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-step { animation: none; }
+}

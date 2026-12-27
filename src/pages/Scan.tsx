@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import { recognize } from '../lib/api';
 import { prepareToyImage } from '../lib/toyImage';
+import { demoMode, demoToy } from '../lib/demo';
 
 export default function Scan() {
   const navigate = useNavigate();
@@ -47,6 +48,15 @@ export default function Scan() {
     }
   }
 
+  function useDemoToy() {
+    try {
+      sessionStorage.setItem('toy', JSON.stringify(demoToy));
+      navigate('/app/setup');
+    } catch {
+      setError('Не вдалося зберегти тестову іграшку.');
+    }
+  }
+
   return (
     <main className="mx-auto max-w-xl space-y-5 px-5 py-8 sm:py-12">
       <Link to="/" className="inline-block font-bold text-ink-soft">← На головну</Link>
@@ -75,6 +85,7 @@ export default function Scan() {
       <Button type="button" className="w-full" disabled={!image || busy} onClick={() => void continueToSetup()}>
         Продовжити
       </Button>
+      {demoMode && <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={useDemoToy}>Тестова іграшка</Button>}
     </main>
   );
 }
