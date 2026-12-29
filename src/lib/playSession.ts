@@ -1,5 +1,5 @@
-import type { z } from 'zod';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { z } from 'zod';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { ScenarioRequestSchema, ScenarioSchema } from './schema';
 import type { Scenario } from './schema';
@@ -7,6 +7,10 @@ import { validateScenario } from './validator';
 
 const SettingsSchema = ScenarioRequestSchema.pick({ mode: true, theme: true, age: true });
 export type PlaySettings = z.infer<typeof SettingsSchema>;
+const CompletedSchema = z.object({
+  id: z.string().uuid(), scenario: ScenarioSchema, settings: SettingsSchema, stepsCount: z.number().int().positive(),
+});
+export type CompletedSession = z.infer<typeof CompletedSchema>;
 
 function readStored(key: string): unknown {
   try {
@@ -32,18 +36,34 @@ export function isDemoScenario(): boolean {
 }
 
 export function storeScenario(scenario: Scenario, settings: PlaySettings, demo = false) {
+  sessionStorage.removeItem('pendingSession');
   sessionStorage.setItem('scenarioDemo', JSON.stringify(demo));
   sessionStorage.setItem('scenarioSettings', JSON.stringify(settings));
   sessionStorage.setItem('scenario', JSON.stringify(scenario));
 }
 
-export async function saveCompletedSession(uid: string, scenario: Scenario, settings: PlaySettings, stepsCount: number) {
-  await addDoc(collection(db, 'users', uid, 'sessions'), {
+export function readPendingSession(): CompletedSession | null {
+  const parsed = CompletedSchema.safeParse(readStored('pendingSession'));
+  return parsed.success && validateScenario(parsed.data.scenario).ok ? parsed.data : null;
+}
+
+export function storePendingSession(session: CompletedSession) {
+  sessionStorage.setItem('pendingSession', JSON.stringify(session));
+}
+
+export function clearPendingSession(id: string) {
+  if (readPendingSession()?.id === id) sessionStorage.removeItem('pendingSession');
+}
+
+export async function saveCompletedSession(uid: string, session: CompletedSession) {
+  const { id, scenario, settings, stepsCount } = session;
+  await setDoc(doc(db, 'users', uid, 'sessions', id), {
     toy: scenario.toy,
     mode: settings.mode,
     theme: settings.theme,
     age: settings.age,
     scenarioTitle: scenario.title,
+    scenario,
     playedAt: serverTimestamp(),
     stepsCount,
   });

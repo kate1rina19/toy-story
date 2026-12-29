@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
-test('навігація лендингу перенаправляє гостя на вхід', async () => {
+test('гість відкриває сканування та бачить запрошення до кабінету', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
   const globals = {
     window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
@@ -36,7 +36,12 @@ test('навігація лендингу перенаправляє гостя 
     assert.equal(link('Застосунок')?.getAttribute('href'), '/app/scan');
     assert.equal(link('Увійти')?.getAttribute('href'), '/login');
     await act(async () => link('Почати зараз').click());
-    assert.match(document.querySelector('h1').textContent, /Вхід/);
+    assert.match(document.querySelector('h1').textContent, /Сфотографуй іграшку/);
+    await act(async () => root.render(createElement(MemoryRouter, {
+      key: 'account', initialEntries: ['/account'], future: { v7_startTransition: true, v7_relativeSplatPath: true },
+    }, createElement(AuthProvider, null, createElement(App)))));
+    assert.match(document.querySelector('h1').textContent, /Увійди, щоб бачити історію/);
+    assert.equal(link('Увійти')?.getAttribute('href'), '/login?redirect=/account');
   } finally {
     if (root) {
       const { act } = await import('react');

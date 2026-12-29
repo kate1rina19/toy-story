@@ -63,6 +63,9 @@ test('повний шлях тестової казки та вихід із б�
     assert.match(document.body.textContent, /спів пташок/);
     await click('Далі →');
     assert.match(document.body.textContent, /Друзі повернулися/);
+    assert.match(document.body.textContent, /Хочеш зберегти цю казку/);
+    await click('Не зараз');
+    assert.doesNotMatch(document.body.textContent, /Хочеш зберегти цю казку/);
     await click('Ще раз');
     await click('Відкрити тестову казку');
     await click('Вихід');

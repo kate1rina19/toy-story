@@ -7,7 +7,8 @@ import ChoiceStep from '../components/player/ChoiceStep';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import { initialPlayerState, playerReducer } from '../lib/playerState';
-import { isDemoScenario, readPlaySettings, readScenario, saveCompletedSession } from '../lib/playSession';
+import { clearPendingSession, readPendingSession, readPlaySettings, readScenario, saveCompletedSession, storePendingSession } from '../lib/playSession';
+import type { CompletedSession } from '../lib/playSession';
 import { storyNext } from '../lib/schema';
 import { useAuth } from '../lib/useAuth';
 
@@ -30,13 +31,17 @@ function ExitDialog({ onClose, onUnlock }: { onClose: () => void; onUnlock: () =
 
 export default function Play() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const [scenario] = useState(readScenario);
-  const [settings] = useState(readPlaySettings);
-  const [demo] = useState(isDemoScenario);
-  const [state, dispatch] = useReducer(playerReducer, scenario?.steps[0].id ?? '', initialPlayerState);
+  const { user, loading } = useAuth();
+  const [pending] = useState(readPendingSession);
+  const [scenario] = useState(() => pending?.scenario ?? readScenario());
+  const [settings] = useState(() => pending?.settings ?? readPlaySettings());
+  const [state, dispatch] = useReducer(playerReducer, pending ? 'ending' : scenario?.steps[0].id ?? '', initialPlayerState);
   const [exitOpen, setExitOpen] = useState(false);
+  const [bannerClosed, setBannerClosed] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const saved = useRef(false);
+  const sessionId = useRef<string | null>(pending?.id ?? null);
 
   useEffect(() => {
     if (!state.reaction || exitOpen) return;
@@ -45,15 +50,26 @@ export default function Play() {
   }, [state.reaction, exitOpen]);
 
   useEffect(() => {
-    if (state.current !== 'ending' || !scenario || !user || demo || saved.current) return;
+    if (state.current !== 'ending' || !scenario || !settings || loading || !user || saved.current) return;
     saved.current = true;
-    if (!settings) {
-      console.warn('Немає налаштувань для збереження завершеної казки.');
-      return;
+    sessionId.current ??= crypto.randomUUID();
+    const session = { id: sessionId.current, scenario, settings, stepsCount: pending?.stepsCount ?? state.visited.length };
+    void saveCompletedSession(user.uid, session).then(() => clearPendingSession(session.id))
+      .catch(() => { saved.current = false; setSaveError(true); });
+  }, [state.current, state.visited.length, scenario, settings, user, loading, pending, attempt]);
+
+  function signInToSave() {
+    if (!scenario || !settings) return;
+    try {
+      const session: CompletedSession = {
+        id: sessionId.current ?? crypto.randomUUID(), scenario, settings, stepsCount: state.visited.length,
+      };
+      storePendingSession(session);
+      navigate('/login?redirect=/app/play');
+    } catch {
+      setSaveError(true);
     }
-    void saveCompletedSession(user.uid, scenario, settings, state.visited.length)
-      .catch((error: unknown) => console.warn('Не вдалося зберегти завершену казку.', error));
-  }, [state.current, state.visited.length, scenario, settings, user, demo]);
+  }
 
   if (!scenario) return <Navigate to="/app/setup" replace />;
   const finished = state.current === 'ending';
@@ -82,6 +98,18 @@ export default function Play() {
             <section className="space-y-5">
               <h2 className="text-xl font-extrabold">Кінець</h2>
               <p className="text-lg leading-relaxed">{scenario.ending.text}</p>
+              {!loading && !user && !bannerClosed && (
+                <aside className="space-y-3 rounded-2xl bg-sky p-4">
+                  <p>Хочеш зберегти цю казку? Увійди — і вона залишиться в історії.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" onClick={signInToSave}>Увійти</Button>
+                    <Button type="button" variant="ghost" onClick={() => setBannerClosed(true)}>Не зараз</Button>
+                  </div>
+                </aside>
+              )}
+              {saveError && <p role="alert">Не вдалося зберегти казку. {user && (
+                <button type="button" className="font-bold underline" onClick={() => { setSaveError(false); setAttempt((value) => value + 1); }}>Спробувати ще раз</button>
+              )}</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Link to="/app/setup" className="flex min-h-14 items-center justify-center rounded-full bg-coral px-4 font-bold">🔁 Ще раз</Link>
                 <Link to="/app/scan" className="flex min-h-14 items-center justify-center rounded-full bg-sky px-4 font-bold">📸 Нова іграшка</Link>
