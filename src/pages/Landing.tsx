@@ -1,4 +1,5 @@
 import Hero from '../components/landing/Hero';
+import Header from '../components/landing/Header';
 import HowItWorks from '../components/landing/HowItWorks';
 import Benefits from '../components/landing/Benefits';
 import Faq from '../components/landing/Faq';
@@ -9,6 +10,7 @@ export default function Landing() {
   const ref = useReveal();
   return (
     <div className="landing" ref={ref}>
+      <Header />
       <Hero />
       <main>
         <HowItWorks />

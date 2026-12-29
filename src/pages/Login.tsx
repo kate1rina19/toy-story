@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import { useAuth } from '../lib/useAuth';
 
@@ -10,10 +10,14 @@ export default function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const state: unknown = location.state;
+  const from = typeof state === 'object' && state !== null && 'from' in state && typeof state.from === 'string'
+    && ['/app', '/app/scan', '/app/setup', '/app/play', '/account'].includes(state.from) ? state.from : '/app/scan';
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
     setError('');
-    try { await action(); navigate('/app'); }
+    try { await action(); navigate(from, { replace: true }); }
     catch { setError('Не вдалося увійти. Перевірте дані та налаштування Firebase.'); }
     finally { setBusy(false); }
   }

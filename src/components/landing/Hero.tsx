@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 export default function Hero() {
   return (
     <header className="hero">
@@ -11,10 +13,13 @@ export default function Hero() {
           або аудіоказку, де герой — твоя дитина та її іграшка.
         </p>
 
-        <a href="#waitlist" className="btn" onClick={(event) => {
-          event.preventDefault();
-          document.getElementById('waitlist')?.scrollIntoView({ behavior: 'auto' });
-        }}>Спробувати безкоштовно</a>
+        <div className="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+          <Link to="/app/scan" className="btn">Почати зараз</Link>
+          <a href="#waitlist" className="btn btn--ghost" onClick={(event) => {
+            event.preventDefault();
+            document.getElementById('waitlist')?.scrollIntoView();
+          }}>Спробувати безкоштовно</a>
+        </div>
 
 
         <svg className="hero__art" viewBox="0 0 200 200" fill="none" aria-hidden="true">
