@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { recognizeRequest } from './api/recognize';
 import { generateRequest } from './api/generate';
+import { ttsRequest } from './api/tts';
+import { once } from 'node:events';
 
 function localApi(apiKey: string | undefined): Plugin {
   return {
@@ -11,12 +13,12 @@ function localApi(apiKey: string | undefined): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?')[0];
-        const handler = path === '/api/recognize' ? recognizeRequest : path === '/api/generate' ? generateRequest : null;
+        const handler = path === '/api/recognize' ? recognizeRequest : path === '/api/generate' ? generateRequest : path === '/api/tts' ? ttsRequest : null;
         if (!handler || !path) return next();
         try {
           const chunks: Buffer[] = [];
           let size = 0;
-          const limit = path === '/api/generate' ? 32 * 1024 : 10 * 1024 * 1024 + 1024;
+          const limit = path === '/api/tts' ? 8 * 1024 : path === '/api/generate' ? 32 * 1024 : 10 * 1024 * 1024 + 1024;
           for await (const chunk of req) {
             const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
             size += buffer.length;
@@ -34,7 +36,19 @@ function localApi(apiKey: string | undefined): Plugin {
           });
           const response = await handler(request, apiKey);
           res.writeHead(response.status, Object.fromEntries(response.headers));
-          res.end(await response.text());
+          if (response.body) {
+            const reader = response.body.getReader();
+            try {
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (!res.write(value)) await once(res, 'drain');
+              }
+            } finally {
+              reader.releaseLock();
+            }
+          }
+          res.end();
         } catch {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'internal_error' }));
